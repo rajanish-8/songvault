@@ -99,6 +99,11 @@ def download_song(
         "format": "bestaudio/best",
         "outtmpl": str(job_dir / "%(title)s.%(ext)s"),
         "noplaylist": True,
+        "extractor_args": {
+            "youtube": {
+                "skip_download": True
+            }
+        },
         "quiet": True,
         "no_warnings": True,
         "postprocessors": [
