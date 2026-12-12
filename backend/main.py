@@ -93,44 +93,45 @@ def download_song(
     url: str = Query(..., description="Track URL to extract audio from"),
     quality: str = Query("192", pattern="^(128|192|320)$"),
 ):
-    """Extract best audio from SoundCloud, convert to MP3, and stream to phone storage."""
+    """Download native audio directly from SoundCloud without slow FFmpeg re-encoding."""
     job_dir = TEMP_DIR / str(uuid.uuid4())
     job_dir.mkdir(parents=True, exist_ok=True)
 
     ydl_opts = {
-        "format": "ba[acodec^=mp3]/bestaudio/best",
+        "format": "ba[acodec^=mp3]/ba[ext=m4a]/bestaudio/best",
         "outtmpl": str(job_dir / "%(title)s.%(ext)s"),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
         "concurrent_fragment_downloads": 4,
-        "postprocessors": [
-            {
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": quality,
-            }
-        ],
     }
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
-            base_path = Path(ydl.prepare_filename(info))
-            mp3_path = base_path.with_suffix(".mp3")
+            file_path = Path(ydl.prepare_filename(info))
 
-            if not mp3_path.exists():
-                mp3_files = list(job_dir.glob("*.mp3"))
-                if not mp3_files:
-                    raise HTTPException(status_code=500, detail="MP3 conversion failed.")
-                mp3_path = mp3_files[0]
+            if not file_path.exists():
+                files = [f for f in job_dir.iterdir() if f.is_file()]
+                if not files:
+                    raise HTTPException(status_code=500, detail="Audio download failed.")
+                file_path = files[0]
 
-            safe_name = f"{sanitize_filename(info.get('title', 'song'))}.mp3"
+            ext = file_path.suffix.lstrip(".") or "mp3"
+            safe_name = f"{sanitize_filename(info.get('title', 'song'))}.{ext}"
+
+        media_types = {
+            "mp3": "audio/mpeg",
+            "m4a": "audio/mp4",
+            "opus": "audio/opus",
+            "ogg": "audio/ogg",
+        }
+        media_type = media_types.get(ext.lower(), "application/octet-stream")
 
         background_tasks.add_task(cleanup_dir, job_dir)
         return FileResponse(
-            path=str(mp3_path),
-            media_type="audio/mpeg",
+            path=str(file_path),
+            media_type=media_type,
             filename=safe_name,
         )
     except HTTPException:
