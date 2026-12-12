@@ -138,4 +138,10 @@ def download_song(
         raise
     except Exception as e:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Download failed: {str(e)}")
+        err_msg = str(e)
+        if "DRM protected" in err_msg:
+            raise HTTPException(
+                status_code=403,
+                detail="This track is DRM-protected on SoundCloud. Please try another search result.",
+            )
+        raise HTTPException(status_code=500, detail=f"Download failed: {err_msg}")
