@@ -98,21 +98,18 @@ def download_song(
     job_dir.mkdir(parents=True, exist_ok=True)
 
     ydl_opts = {
-        "format": "bestaudio/best",
+        "format": "ba[acodec^=mp3]/bestaudio/best",
         "outtmpl": str(job_dir / "%(title)s.%(ext)s"),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        "concurrent_fragment_downloads": 4,
         "postprocessors": [
             {
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "mp3",
                 "preferredquality": quality,
-            },
-            {
-                "key": "FFmpegMetadata",
-                "add_metadata": True,
-            },
+            }
         ],
     }
 
